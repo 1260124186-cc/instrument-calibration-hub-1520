@@ -28,18 +28,14 @@ func (s *Service) Acknowledge(id string, in AcknowledgeRequest) (Alert, *shared.
 	if e := ValidateAcknowledge(in); e != nil {
 		return Alert{}, e
 	}
-	a, e := s.repo.Get(id)
-	if e != nil {
-		return Alert{}, e
-	}
-	if a.Status != StatusOpen {
-		return Alert{}, shared.Conflict("alert is not open")
-	}
 	now := s.clock.Now()
-	a.Status = StatusAcknowledged
-	a.AcknowledgedAt = &now
-	a.AcknowledgedBy = strings.TrimSpace(in.AcknowledgedBy)
-	if e = s.repo.Update(a); e != nil {
+	ackBy := strings.TrimSpace(in.AcknowledgedBy)
+	a, e := s.repo.TransitionTo(id, []Status{StatusOpen}, StatusAcknowledged, func(alert Alert) Alert {
+		alert.AcknowledgedAt = &now
+		alert.AcknowledgedBy = ackBy
+		return alert
+	})
+	if e != nil {
 		return Alert{}, e
 	}
 	return a, nil
@@ -47,8 +43,9 @@ func (s *Service) Acknowledge(id string, in AcknowledgeRequest) (Alert, *shared.
 func (s *Service) ResolveCalibrationAlerts(code string) {
 	for _, a := range s.repo.ForInstrument(code) {
 		if a.Kind == KindCalibrationDue && a.Status == StatusOpen {
-			a.Status = StatusResolved
-			_ = s.repo.Update(a)
+			_, _ = s.repo.TransitionTo(a.ID, []Status{StatusOpen}, StatusResolved, func(alert Alert) Alert {
+				return alert
+			})
 		}
 	}
 }

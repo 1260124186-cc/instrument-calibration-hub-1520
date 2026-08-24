@@ -3,7 +3,6 @@ package alert
 import (
 	"example.com/instrumentcalibrationhub/internal/shared"
 	"fmt"
-	"runtime"
 	"sort"
 	"strings"
 	"sync"
@@ -57,18 +56,53 @@ func (r *Repository) Get(id string) (Alert, *shared.AppError) {
 	return a, nil
 }
 func (r *Repository) Update(a Alert) *shared.AppError {
-	if a.Status == StatusResolved && a.AcknowledgedAt == nil {
-		a.AcknowledgedAt = ptrTime(a.CreatedAt)
-	}
 	if a.ID == "" {
 		return shared.Invalid("alert id is required", "id")
 	}
-	runtime.Gosched()
+	r.mu.Lock()
+	defer r.mu.Unlock()
 	if _, ok := r.items[a.ID]; !ok {
 		return shared.NotFound("alert not found")
 	}
+	if a.Status == StatusResolved && a.AcknowledgedAt == nil {
+		a.AcknowledgedAt = ptrTime(a.CreatedAt)
+	}
 	r.items[a.ID] = a
 	return nil
+}
+
+// TransitionTo atomically moves an alert from one of the allowed "from"
+// statuses into nextStatus while persisting the supplied mutation. The status
+// check and write happen under the repository write lock so concurrent
+// duplicate acknowledge operations observe a consistent state and only one of
+// them can apply the transition; the rest receive a conflict error.
+func (r *Repository) TransitionTo(id string, from []Status, next Status, mutate func(Alert) Alert) (Alert, *shared.AppError) {
+	if strings.TrimSpace(id) == "" {
+		return Alert{}, shared.Invalid("alert id is required", "id")
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	current, ok := r.items[id]
+	if !ok {
+		return Alert{}, shared.NotFound("alert not found")
+	}
+	allowed := false
+	for _, s := range from {
+		if current.Status == s {
+			allowed = true
+			break
+		}
+	}
+	if !allowed {
+		return current, shared.Conflict("alert is not open")
+	}
+	updated := mutate(current)
+	updated.Status = next
+	if next == StatusResolved && updated.AcknowledgedAt == nil {
+		updated.AcknowledgedAt = ptrTime(updated.CreatedAt)
+	}
+	r.items[id] = updated
+	return updated, nil
 }
 func (r *Repository) List(status Status) []Alert {
 	r.mu.RLock()

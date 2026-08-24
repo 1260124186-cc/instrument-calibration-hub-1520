@@ -3,7 +3,6 @@ package calibration
 import (
 	"example.com/instrumentcalibrationhub/internal/shared"
 	"fmt"
-	"runtime"
 	"sort"
 	"sync"
 	"time"
@@ -52,22 +51,48 @@ func (r *Repository) Get(id string) (Plan, *shared.AppError) {
 	return p, nil
 }
 func (r *Repository) Update(p Plan) *shared.AppError {
-	switch p.Status {
-	case StatusInProgress:
-		if p.StartedAt == nil {
-			now := time.Now().UTC()
-			p.StartedAt = &now
-		}
-	}
-	if p.ID == "" {
-		return shared.Invalid("calibration id is required", "id")
-	}
-	runtime.Gosched()
+	r.mu.Lock()
+	defer r.mu.Unlock()
 	if _, ok := r.items[p.ID]; !ok {
 		return shared.NotFound("calibration plan not found")
 	}
+	if p.Status == StatusInProgress && p.StartedAt == nil {
+		now := time.Now().UTC()
+		p.StartedAt = &now
+	}
 	r.items[p.ID] = p
 	return nil
+}
+
+// TransitionTo atomically moves a calibration plan from one of the allowed
+// "from" statuses into nextStatus while persisting the supplied mutation. The
+// status check and write happen under the repository write lock so concurrent
+// duplicate operations observe a consistent state and only one of them can
+// apply the transition; the rest receive a conflict error.
+func (r *Repository) TransitionTo(id string, from []Status, next Status, mutate func(Plan) Plan) (Plan, *shared.AppError) {
+	if id == "" {
+		return Plan{}, shared.Invalid("calibration id is required", "id")
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	current, ok := r.items[id]
+	if !ok {
+		return Plan{}, shared.NotFound("calibration plan not found")
+	}
+	allowed := false
+	for _, s := range from {
+		if current.Status == s {
+			allowed = true
+			break
+		}
+	}
+	if !allowed {
+		return current, shared.Conflict("calibration cannot transition from " + string(current.Status) + " to " + string(next))
+	}
+	updated := mutate(current)
+	updated.Status = next
+	r.items[id] = updated
+	return updated, nil
 }
 func (r *Repository) List() []Plan {
 	r.mu.RLock()

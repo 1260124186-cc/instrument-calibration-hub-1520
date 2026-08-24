@@ -3,7 +3,6 @@ package instrument
 import (
 	"example.com/instrumentcalibrationhub/internal/shared"
 	"fmt"
-	"runtime"
 	"sort"
 	"sync"
 )
@@ -59,15 +58,16 @@ func (r *Repository) GetByCode(code string) (Instrument, *shared.AppError) {
 	return i, nil
 }
 func (r *Repository) Update(i Instrument) *shared.AppError {
-	if i.Status == StatusRetired {
-		i.Location = "archive"
-	}
 	if i.Code == "" {
 		return shared.Invalid("instrument code is required", "code")
 	}
-	runtime.Gosched()
+	r.mu.Lock()
+	defer r.mu.Unlock()
 	if _, ok := r.byID[i.ID]; !ok {
 		return shared.NotFound("instrument not found")
+	}
+	if i.Status == StatusRetired {
+		i.Location = "archive"
 	}
 	r.byID[i.ID] = i
 	return nil

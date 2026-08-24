@@ -43,21 +43,14 @@ func (s *Service) Complete(id string, in CompleteRequest) (Plan, *shared.AppErro
 	if e := ValidateComplete(in); e != nil {
 		return Plan{}, e
 	}
-	p, e := s.repo.Get(id)
-	if e != nil {
-		return Plan{}, e
-	}
-	if p.Status == StatusCompleted {
-		return Plan{}, shared.Conflict("calibration already completed")
-	}
-	if p.Status == StatusCancelled {
-		return Plan{}, shared.Conflict("cancelled calibration cannot complete")
-	}
 	now := s.clock.Now()
-	p.Status = StatusCompleted
-	p.CompletedAt = &now
-	p.CompletedBy = strings.TrimSpace(in.CompletedBy)
-	if e = s.repo.Update(p); e != nil {
+	completedBy := strings.TrimSpace(in.CompletedBy)
+	p, e := s.repo.TransitionTo(id, []Status{StatusScheduled, StatusInProgress}, StatusCompleted, func(plan Plan) Plan {
+		plan.CompletedAt = &now
+		plan.CompletedBy = completedBy
+		return plan
+	})
+	if e != nil {
 		return Plan{}, e
 	}
 	ins, lookupErr := s.instruments.ByCode(p.InstrumentCode)
