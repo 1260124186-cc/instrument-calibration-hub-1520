@@ -1,0 +1,16 @@
+{
+  "shape": "backend",
+  "service": {
+    "command": "go run ./cmd/server",
+    "startup_timeout_seconds": 20,
+    "health": {"url": "http://127.0.0.1:8080/healthz", "method": "GET", "status": 200, "contains": "ok"},
+    "api": {"url": "http://127.0.0.1:8080/instruments", "method": "POST", "status": 201, "body": "{\"code\":\"demo-1\",\"name\":\"Spectrometer\",\"location\":\"Lab A\"}", "contains": "demo-1"}
+  },
+  "workflow_checks": [
+    {"workflow_id":"register-instrument", "url":"http://127.0.0.1:8080/instruments", "method":"POST", "status":201, "body":"{\"code\":\"demo-2\",\"name\":\"Microscope\",\"location\":\"Lab B\"}", "contains":"demo-2"},
+    {"workflow_id":"record-run", "url":"http://127.0.0.1:8080/runs", "method":"POST", "status":201, "body":"{\"instrument_code\":\"demo-1\",\"operator\":\"alice\",\"result\":\"passed\",\"started_at\":\"2026-01-02T03:04:05Z\",\"ended_at\":\"2026-01-02T03:14:05Z\"}", "contains":"passed"},
+    {"workflow_id":"schedule-calibration", "url":"http://127.0.0.1:8080/calibrations", "method":"POST", "status":201, "body":"{\"instrument_code\":\"demo-1\",\"due_at\":\"2027-02-01T00:00:00Z\",\"assignee\":\"bob\"}", "contains":"scheduled"},
+    {"workflow_id":"complete-calibration", "url":"http://127.0.0.1:8080/calibrations/cal-1/complete", "method":"POST", "status":200, "body":"{\"completed_by\":\"bob\"}", "contains":"completed"},
+    {"workflow_id":"review-alerts", "url":"http://127.0.0.1:8080/alerts", "method":"GET", "status":200, "contains":"["}
+  ]
+}
