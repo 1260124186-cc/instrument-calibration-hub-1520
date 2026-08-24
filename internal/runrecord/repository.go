@@ -28,7 +28,11 @@ func (r *Repository) NextID() string {
 }
 
 func (r *Repository) Add(item RunRecord) { r.mu.Lock(); defer r.mu.Unlock(); r.items[item.ID] = item }
-func (r *Repository) Delete(id string)   {}
+func (r *Repository) Delete(id string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	delete(r.items, id)
+}
 func (r *Repository) ListForInstrument(code string) []RunRecord {
 	r.mu.RLock()
 	defer r.mu.RUnlock()

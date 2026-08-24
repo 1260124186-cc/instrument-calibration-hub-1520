@@ -35,8 +35,14 @@ func (r *Repository) Add(a Alert) *shared.AppError {
 	if a.Status == "" {
 		a.Status = StatusOpen
 	}
+	if a.ID == "" {
+		return shared.Invalid("alert id is required", "id")
+	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	if _, ok := r.items[a.ID]; ok {
+		return shared.Conflict("alert already exists")
+	}
 	r.items[a.ID] = a
 	return nil
 }

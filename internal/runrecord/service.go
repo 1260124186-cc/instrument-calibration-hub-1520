@@ -33,7 +33,10 @@ func (s *Service) Record(in CreateRequest) (RunRecord, *shared.AppError) {
 	item := RunRecord{ID: s.repo.NextID(), InstrumentCode: strings.TrimSpace(in.InstrumentCode), Operator: strings.TrimSpace(in.Operator), Result: in.Result, StartedAt: start, EndedAt: end, DurationSeconds: int64(end.Sub(start).Seconds()), Notes: strings.TrimSpace(in.Notes), CreatedAt: now}
 	s.repo.Add(item)
 	if IsExceptional(item.Result) {
-		_, _ = s.alerts.CreateForRun(item.ID, item.InstrumentCode, string(item.Result))
+		if _, ae := s.alerts.CreateForRun(item.ID, item.InstrumentCode, string(item.Result)); ae != nil {
+			s.repo.Delete(item.ID)
+			return RunRecord{}, ae
+		}
 	}
 	return item, nil
 }
