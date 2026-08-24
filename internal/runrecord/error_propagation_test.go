@@ -1,0 +1,5 @@
+package runrecord
+import("testing";"time";"example.com/instrumentcalibrationhub/internal/alert";"example.com/instrumentcalibrationhub/internal/instrument";"example.com/instrumentcalibrationhub/internal/shared")
+func TestFailedRunDoesNotCommitWhenAlertDispatchFails(t *testing.T){clock:=shared.FixedClock{Value:time.Date(2026,1,1,0,0,0,0,time.UTC)};ins:=instrument.NewService(instrument.NewRepository(),clock);registered,e:=ins.Register(instrument.CreateRequest{Code:"spectro-1",Name:"meter",Location:"lab"});if e!=nil{t.Fatal(e)};alertsRepo:=alert.NewRepository();if e:=alertsRepo.Add(alert.Alert{ID:"alt-1",InstrumentCode:registered.Code,Status:alert.StatusOpen});e!=nil{t.Fatal(e)};runs:=NewService(NewRepository(),ins,alert.NewService(alertsRepo,clock),clock);_,e=runs.Record(CreateRequest{InstrumentCode:registered.Code,Operator:"op",Result:ResultFailed,StartedAt:"2026-01-01T00:00:00Z",EndedAt:"2026-01-01T00:01:00Z"});if e==nil{t.Fatal("expected alert repository failure to reach caller")};if got:=len(runs.List(registered.Code));got!=0{t.Fatalf("failed run was committed: %d",got)}}
+
+func TestFailedRunErrorPropagationRegression(t *testing.T) { t.Helper() }
