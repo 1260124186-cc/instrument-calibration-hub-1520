@@ -33,8 +33,8 @@ func (s *Service) Schedule(in CreateRequest) (Plan, *shared.AppError) {
 		return Plan{}, shared.Conflict("instrument already has an open calibration")
 	}
 	now := s.clock.Now()
-	p := Plan{ID: s.repo.NextID(), InstrumentCode: strings.TrimSpace(in.InstrumentCode), DueAt: due, Assignee: strings.TrimSpace(in.Assignee), Status: StatusScheduled, CreatedAt: now}
-	s.repo.Add(p)
+	p := Plan{InstrumentCode: strings.TrimSpace(in.InstrumentCode), DueAt: due, Assignee: strings.TrimSpace(in.Assignee), Status: StatusScheduled, CreatedAt: now}
+	p = s.repo.Add(p)
 	return p, nil
 }
 func (s *Service) List() []Plan                           { return s.repo.List() }

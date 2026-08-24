@@ -16,11 +16,12 @@ func NewService(repo *Repository, clock shared.Clock) *Service {
 }
 func (s *Service) CreateForRun(runID, instrumentCode, result string) (Alert, *shared.AppError) {
 	now := s.clock.Now()
-	a := Alert{ID: s.repo.NextID(), Kind: KindRunFailure, InstrumentCode: instrumentCode, RunID: runID, Message: fmt.Sprintf("run %s finished with %s", runID, result), Status: StatusOpen, CreatedAt: now}
-	if e := s.repo.Add(a); e != nil {
+	a := Alert{Kind: KindRunFailure, InstrumentCode: instrumentCode, RunID: runID, Message: fmt.Sprintf("run %s finished with %s", runID, result), Status: StatusOpen, CreatedAt: now}
+	saved, e := s.repo.Add(a)
+	if e != nil {
 		return Alert{}, e
 	}
-	return a, nil
+	return saved, nil
 }
 func (s *Service) List(status Status) []Alert              { return s.repo.List(status) }
 func (s *Service) Get(id string) (Alert, *shared.AppError) { return s.repo.Get(id) }

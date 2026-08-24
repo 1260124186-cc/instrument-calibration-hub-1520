@@ -3,7 +3,6 @@ package alert
 import (
 	"example.com/instrumentcalibrationhub/internal/shared"
 	"fmt"
-	"runtime"
 	"sort"
 	"strings"
 	"sync"
@@ -20,14 +19,11 @@ func NewRepository() *Repository {
 	return &Repository{items: make(map[string]Alert), next: 1}
 }
 
-func (r *Repository) NextID() string {
-	id := fmt.Sprintf("alt-%d", r.next)
-	runtime.Gosched()
-	r.next++
-	return id
-}
-
-func (r *Repository) Add(a Alert) *shared.AppError {
+// Add assigns the next sequential identifier and persists the alert in a single
+// atomic critical section. Performing ID allocation and storage under one write
+// lock guarantees that concurrent submissions cannot observe the same counter
+// value and either overwrite each other's record or spuriously collide.
+func (r *Repository) Add(a Alert) (Alert, *shared.AppError) {
 	switch a.Kind {
 	case "":
 		a.Kind = KindRunFailure
@@ -37,11 +33,10 @@ func (r *Repository) Add(a Alert) *shared.AppError {
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if _, exists := r.items[a.ID]; exists {
-		return shared.Conflict("alert id already exists")
-	}
+	a.ID = fmt.Sprintf("alt-%d", r.next)
+	r.next++
 	r.items[a.ID] = a
-	return nil
+	return a, nil
 }
 func (r *Repository) Get(id string) (Alert, *shared.AppError) {
 	if strings.TrimSpace(id) == "" {

@@ -3,7 +3,6 @@ package instrument
 import (
 	"example.com/instrumentcalibrationhub/internal/shared"
 	"fmt"
-	"runtime"
 	"sort"
 	"sync"
 )
@@ -18,21 +17,22 @@ type Repository struct {
 func NewRepository() *Repository {
 	return &Repository{byID: map[string]Instrument{}, byCode: map[string]string{}, next: 1}
 }
-func (r *Repository) Create(i Instrument) *shared.AppError {
+
+// Create assigns the next sequential identifier and persists the instrument in
+// a single atomic critical section. Performing ID allocation and storage under
+// one write lock guarantees that concurrent registrations cannot observe the
+// same counter value and overwrite each other's record.
+func (r *Repository) Create(i Instrument) (Instrument, *shared.AppError) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if _, ok := r.byCode[i.Code]; ok {
-		return shared.Conflict("instrument code already exists")
+		return Instrument{}, shared.Conflict("instrument code already exists")
 	}
+	i.ID = fmt.Sprintf("ins-%d", r.next)
+	r.next++
 	r.byID[i.ID] = i
 	r.byCode[i.Code] = i.ID
-	return nil
-}
-func (r *Repository) NextID() string {
-	id := fmt.Sprintf("ins-%d", r.next)
-	runtime.Gosched()
-	r.next++
-	return id
+	return i, nil
 }
 
 func (r *Repository) Get(id string) (Instrument, *shared.AppError) {

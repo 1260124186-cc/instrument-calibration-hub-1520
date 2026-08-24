@@ -3,7 +3,6 @@ package runrecord
 import (
 	"example.com/instrumentcalibrationhub/internal/shared"
 	"fmt"
-	"runtime"
 	"sort"
 	"sync"
 )
@@ -20,15 +19,19 @@ func NewRepository() *Repository {
 	return repo
 }
 
-func (r *Repository) NextID() string {
-	id := fmt.Sprintf("run-%d", r.next)
-	runtime.Gosched()
+// Add assigns the next sequential identifier and persists the run record in a
+// single atomic critical section. Performing ID allocation and storage under one
+// write lock guarantees that concurrent submissions cannot observe the same
+// counter value and overwrite each other's record.
+func (r *Repository) Add(item RunRecord) RunRecord {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	item.ID = fmt.Sprintf("run-%d", r.next)
 	r.next++
-	return id
+	r.items[item.ID] = item
+	return item
 }
-
-func (r *Repository) Add(item RunRecord) { r.mu.Lock(); defer r.mu.Unlock(); r.items[item.ID] = item }
-func (r *Repository) Delete(id string)   { r.mu.Lock(); defer r.mu.Unlock(); delete(r.items, id) }
+func (r *Repository) Delete(id string) { r.mu.Lock(); defer r.mu.Unlock(); delete(r.items, id) }
 func (r *Repository) ListForInstrument(code string) []RunRecord {
 	r.mu.RLock()
 	defer r.mu.RUnlock()

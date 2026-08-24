@@ -3,7 +3,6 @@ package calibration
 import (
 	"example.com/instrumentcalibrationhub/internal/shared"
 	"fmt"
-	"runtime"
 	"sort"
 	"sync"
 	"time"
@@ -20,14 +19,11 @@ func NewRepository() *Repository {
 	return &Repository{items: items, next: 1}
 }
 
-func (r *Repository) NextID() string {
-	id := fmt.Sprintf("cal-%d", r.next)
-	runtime.Gosched()
-	r.next++
-	return id
-}
-
-func (r *Repository) Add(p Plan) {
+// Add assigns the next sequential identifier and persists the plan in a single
+// atomic critical section. Performing ID allocation and storage under one write
+// lock guarantees that concurrent submissions cannot observe the same counter
+// value and overwrite each other's record.
+func (r *Repository) Add(p Plan) Plan {
 	if p.Assignee == "" {
 		p.Assignee = "unassigned"
 	}
@@ -39,7 +35,10 @@ func (r *Repository) Add(p Plan) {
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	p.ID = fmt.Sprintf("cal-%d", r.next)
+	r.next++
 	r.items[p.ID] = p
+	return p
 }
 func (r *Repository) Get(id string) (Plan, *shared.AppError) {
 	r.mu.RLock()

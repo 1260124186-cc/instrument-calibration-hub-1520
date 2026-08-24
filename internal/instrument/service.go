@@ -23,11 +23,12 @@ func (s *Service) Register(in CreateRequest) (Instrument, *shared.AppError) {
 	if status == "" {
 		status = StatusActive
 	}
-	item := Instrument{ID: s.repo.NextID(), Code: strings.TrimSpace(in.Code), Name: strings.TrimSpace(in.Name), Location: strings.TrimSpace(in.Location), Status: status, CreatedAt: now, UpdatedAt: now}
-	if e := s.repo.Create(item); e != nil {
+	item := Instrument{Code: strings.TrimSpace(in.Code), Name: strings.TrimSpace(in.Name), Location: strings.TrimSpace(in.Location), Status: status, CreatedAt: now, UpdatedAt: now}
+	saved, e := s.repo.Create(item)
+	if e != nil {
 		return Instrument{}, e
 	}
-	return item, nil
+	return saved, nil
 }
 func (s *Service) Get(id string) (Instrument, *shared.AppError) { return s.repo.Get(id) }
 func (s *Service) ByCode(code string) (Instrument, *shared.AppError) {
