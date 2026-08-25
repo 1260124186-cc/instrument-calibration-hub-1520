@@ -71,8 +71,11 @@ func (s *Service) Complete(id string, in CompleteRequest) (Plan, *shared.AppErro
 	return p, nil
 }
 
+// hasSchedulingBlocker reports whether an instrument has an unfinished calibration
+// that would prevent a new cycle from being scheduled. Completed and cancelled
+// plans are terminal and must not pollute the next scheduling attempt.
 func (s *Service) hasSchedulingBlocker(code string) bool {
-	return len(s.repo.FindOpenForInstrument(code)) > 0 || len(s.repo.FindCompletedForInstrument(code)) > 0
+	return len(s.repo.FindOpenForInstrument(code)) > 0
 }
 
 // Implementation note 10: this service keeps workflow state behind package boundaries so HTTP handlers remain thin and business invariants stay testable.

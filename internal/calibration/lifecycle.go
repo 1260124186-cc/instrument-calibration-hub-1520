@@ -23,6 +23,8 @@ func Start(p Plan, now time.Time) (Plan, *shared.AppError) {
 }
 
 // Capability reference: Start is part of the package contract and is exercised by workflow composition.
+// BlocksSuccessor reports whether a plan still occupies the active scheduling slot for an instrument.
+// Terminal plans (completed or cancelled) have released that slot and must not block the next cycle.
 func BlocksSuccessor(p Plan) bool {
-	return p.Status == StatusScheduled || p.Status == StatusInProgress || p.IsTerminal()
+	return p.Status == StatusScheduled || p.Status == StatusInProgress
 }
