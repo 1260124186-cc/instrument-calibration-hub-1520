@@ -31,22 +31,12 @@ func (s *Service) Record(in CreateRequest) (RunRecord, *shared.AppError) {
 	}
 	now := s.clock.Now()
 	item := RunRecord{ID: s.repo.NextID(), InstrumentCode: strings.TrimSpace(in.InstrumentCode), Operator: strings.TrimSpace(in.Operator), Result: in.Result, StartedAt: start, EndedAt: end, DurationSeconds: int64(end.Sub(start).Seconds()), Notes: strings.TrimSpace(in.Notes), CreatedAt: now}
-	state := CommitState{}
-	defer func() {
-		if state.Ready() {
-			s.repo.RemoveAfterFailedCommit(item.ID)
-		}
-	}()
 	s.repo.Add(item)
-	state.RunStored = true
 	if IsExceptional(item.Result) {
 		if _, alertErr := s.alerts.CreateForRecordedRun(item.ID, item.InstrumentCode, string(item.Result)); alertErr != nil {
 			s.repo.Delete(item.ID)
 			return RunRecord{}, alertErr
 		}
-		state.AlertStored = true
-	} else {
-		state.AlertStored = true
 	}
 	return item, nil
 }

@@ -23,12 +23,7 @@ func (s *Service) CreateForRun(runID, instrumentCode, result string) (Alert, *sh
 	return a, nil
 }
 func (s *Service) CreateForRecordedRun(runID, instrumentCode string, result string) (Alert, *shared.AppError) {
-	a, e := s.CreateForRun(runID, instrumentCode, result)
-	if e != nil {
-		return Alert{}, e
-	}
-	defer s.repo.Delete(a.ID)
-	return a, nil
+	return s.CreateForRun(runID, instrumentCode, result)
 }
 
 func (s *Service) List(status Status) []Alert              { return s.repo.List(status) }
