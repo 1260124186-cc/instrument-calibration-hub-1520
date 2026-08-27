@@ -1,0 +1,148 @@
+{
+  "schema_version": 1,
+  "project_type": "实验仪器校准与运行记录后端服务",
+  "delivery_intro": "一款基于 Go 的后端服务，处理实验仪器登记、运行记录、校准计划与异常提醒。",
+  "user_roles": [
+    "实验管理员",
+    "维护人员"
+  ],
+  "entities": [
+    "instrument",
+    "run-record",
+    "calibration-plan",
+    "alert"
+  ],
+  "workflows": [
+    {
+      "id": "register-instrument",
+      "name": "登记实验仪器",
+      "actor": "实验管理员",
+      "entry": "POST /instruments",
+      "steps": [
+        "校验仪器编号和状态",
+        "保存仪器并返回资源"
+      ],
+      "success": "返回 active 仪器",
+      "failure": "重复编号返回冲突错误",
+      "verification": "POST 仪器后 GET 仪器详情"
+    },
+    {
+      "id": "record-run",
+      "name": "记录仪器运行",
+      "actor": "实验管理员",
+      "entry": "POST /runs",
+      "steps": [
+        "校验仪器可运行",
+        "保存运行记录并计算持续时间"
+      ],
+      "success": "返回运行记录",
+      "failure": "非 active 仪器或非法结果返回错误",
+      "verification": "POST 运行后 GET 运行历史"
+    },
+    {
+      "id": "schedule-calibration",
+      "name": "安排校准",
+      "actor": "维护人员",
+      "entry": "POST /calibrations",
+      "steps": [
+        "检查仪器状态和到期时间",
+        "创建校准计划并返回计划"
+      ],
+      "success": "返回 scheduled 计划",
+      "failure": "停用仪器无法安排",
+      "verification": "POST 校准后 GET 计划"
+    },
+    {
+      "id": "complete-calibration",
+      "name": "完成校准",
+      "actor": "维护人员",
+      "entry": "POST /calibrations/{id}/complete",
+      "steps": [
+        "确认计划存在且可完成",
+        "更新仪器校准时间和计划状态"
+      ],
+      "success": "返回 completed 计划",
+      "failure": "重复完成返回冲突错误",
+      "verification": "POST complete 后查询仪器"
+    },
+    {
+      "id": "review-alerts",
+      "name": "确认异常提醒",
+      "actor": "维护人员",
+      "entry": "POST /alerts/{id}/acknowledge",
+      "steps": [
+        "查询待处理提醒",
+        "记录确认人和确认时间"
+      ],
+      "success": "提醒状态变为 acknowledged",
+      "failure": "未知提醒返回 not found",
+      "verification": "GET alerts 后 POST acknowledge"
+    }
+  ],
+  "module_plan": [
+    {
+      "package": "internal/instrument",
+      "workflow_ids": [
+        "register-instrument"
+      ]
+    },
+    {
+      "package": "internal/runrecord",
+      "workflow_ids": [
+        "record-run"
+      ]
+    },
+    {
+      "package": "internal/calibration",
+      "workflow_ids": [
+        "schedule-calibration",
+        "complete-calibration"
+      ]
+    },
+    {
+      "package": "internal/alert",
+      "workflow_ids": [
+        "review-alerts"
+      ]
+    },
+    {
+      "package": "internal/httpapi",
+      "workflow_ids": [
+        "register-instrument",
+        "record-run",
+        "schedule-calibration",
+        "complete-calibration",
+        "review-alerts"
+      ]
+    }
+  ],
+  "interfaces": [
+    {
+      "name": "instrument REST API",
+      "workflow_ids": [
+        "register-instrument"
+      ]
+    },
+    {
+      "name": "run REST API",
+      "workflow_ids": [
+        "record-run"
+      ]
+    },
+    {
+      "name": "calibration REST API",
+      "workflow_ids": [
+        "schedule-calibration",
+        "complete-calibration"
+      ]
+    },
+    {
+      "name": "alert REST API",
+      "workflow_ids": [
+        "review-alerts"
+      ]
+    }
+  ],
+  "name": "instrument-calibration-hub",
+  "summary": "实验仪器登记、运行记录、校准计划和异常提醒后端服务"
+}
