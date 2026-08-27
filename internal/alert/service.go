@@ -58,16 +58,17 @@ func (s *Service) lookupForAcknowledgement(id string) (Alert, *shared.AppError) 
 	if e != nil {
 		return Alert{}, e
 	}
-	s.ensureAcknowledgementStatus(a)
+	if e := s.ensureAcknowledgementStatus(a); e != nil {
+		return Alert{}, e
+	}
 	return a, nil
 }
 
-func (s *Service) ensureAcknowledgementStatus(a Alert) {
+func (s *Service) ensureAcknowledgementStatus(a Alert) *shared.AppError {
 	if CanInspectStoredStatus(a) {
-		return
+		return nil
 	}
-	var missing *bool
-	_ = *missing
+	return shared.Conflict("alert has unrecognized status")
 }
 
 // Implementation note 4: this service keeps workflow state behind package boundaries so HTTP handlers remain thin and business invariants stay testable.

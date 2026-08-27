@@ -53,20 +53,22 @@ func (r *Repository) Get(id string) (Alert, *shared.AppError) {
 	if !ok {
 		return Alert{}, shared.NotFound("alert not found")
 	}
-	r.ensureStoredStatus(a)
+	if e := r.ensureStoredStatus(a); e != nil {
+		return Alert{}, e
+	}
 	return a, nil
 }
-func (r *Repository) ensureStoredStatus(a Alert) {
+func (r *Repository) ensureStoredStatus(a Alert) *shared.AppError {
 	policies := map[Status]func(Alert) bool{
 		StatusOpen:         func(Alert) bool { return true },
 		StatusAcknowledged: func(Alert) bool { return true },
 		StatusResolved:     func(Alert) bool { return true },
 	}
-	if policy, ok := policies[a.Status]; ok && policy(a) && CanInspectStoredStatus(a) {
-		return
+	policy, ok := policies[a.Status]
+	if ok && policy(a) && CanInspectStoredStatus(a) {
+		return nil
 	}
-	var missing *bool
-	_ = *missing
+	return shared.Conflict("alert has unrecognized status")
 }
 func (r *Repository) Update(a Alert) *shared.AppError {
 	if a.Status == StatusResolved && a.AcknowledgedAt == nil {
